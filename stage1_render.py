@@ -4,12 +4,17 @@ import numpy as np
 from PIL import Image
 
 def pdf_to_images(pdf_path: str, dpi: int = 300, dpi_lowq: int = 450) -> list[tuple[int, Image.Image]]:
-    """[(номер_страницы, изображение), ...]. Страницы со слабым исходником — в повышенном dpi."""
+    """[(номер_страницы, изображение), ...]. Страницы со слабым исходником — в повышенном dpi.
+    
+    Логика: если исходник уже слабый (меньше 200 DPI) — при рендере в 300 DPI он всё равно будет мыльным,
+    так что рисуем крупнее — 450 DPI, чтобы выжать максимум из того, что есть. 
+    Если страница текстовая (без картинок) или исходник нормальный — рендерим в обычные 300 DPI.
+    """
     out = []
     with pymupdf.open(pdf_path) as doc:
         for i, page in enumerate(doc, start=1):
             native_dpi = None
-            if page.get_images(full=True):
+            if page.get_images(full=True):  # список всех картинок, встроенных в страницу.
                 pix = pymupdf.Pixmap(doc, page.get_images(full=True)[0][0])
                 native_dpi = min(pix.width / (page.rect.width / 72),
                                  pix.height / (page.rect.height / 72))
@@ -21,14 +26,14 @@ def pdf_to_images(pdf_path: str, dpi: int = 300, dpi_lowq: int = 450) -> list[tu
 
 
 if __name__ == '__main__':
-    # file_path = '/Users/kirillstamler/Downloads/scan_project/ИТП_15стр.pdf'
-    BASE_DIR = Path(__file__).resolve().parent
-    file_path = BASE_DIR / 'scan_project' / 'ИТП_15стр.pdf'
+    import os
 
-    debug_dir = BASE_DIR / "dir_debug" / "stage1"
+    os.makedirs('dir_debug', exist_ok=True)
+    PDF = Path(__file__).resolve().parent / 'data' / 'ИТП_15стр.pdf'
+    DIR1 = 'dir_debug/stage1'
+    os.makedirs(DIR1, exist_ok=True)
 
-    out = pdf_to_images(str(file_path))
-    for i, img in out:
-        img.save(debug_dir / f"page_{i}.png")
+    for i, img in pdf_to_images(str(PDF)):
+        img.save(f'{DIR1}/page_{i}.png')
 
     print('Stage 1 is completed')

@@ -15,20 +15,11 @@ from stage5_llm import run_stage5
 from debug_check_stages.stage2_check import check_stage2
 
 
-PDF = Path(__file__).resolve().parent / 'scan_project' / 'ИТП_15стр.pdf'
-# PDF = '/Users/kirillstamler/Downloads/scan_project/ИТП_15стр.pdf'
+PDF = Path(__file__).resolve().parent / 'data' / 'ИТП_15стр.pdf'
 
+os.makedirs('dir_debug', exist_ok=True)
 DIR1, DIR2, DIR3 = 'dir_debug/stage1', 'dir_debug/stage2', 'dir_debug/check_stage3'
 
-
-# def load_stage1() -> list:   # [(номер, PIL Image)]
-#     files = sorted(os.listdir(DIR1), key=lambda f: int(f[5:-4]))
-#     return [(int(f[5:-4]), Image.open(f'{DIR1}/{f}').convert('RGB')) for f in files]
-
-
-# def load_stage2() -> list:   # [(номер, BGR ndarray)] — как раз формат для stage3
-#     files = sorted(os.listdir(DIR2), key=lambda f: int(f[5:-4]))
-#     return [(int(f[5:-4]), cv2.imread(f'{DIR2}/{f}')) for f in files]
 
 def load_stage1() -> list:
     """[(номер, PIL Image)]"""
@@ -37,6 +28,7 @@ def load_stage1() -> list:
 
 def load_stage2() -> list:
     return [(n, cv2.imread(path)) for n, path in load_page_files(DIR2, "page_*.png")]
+
 
 
 def stage1():
