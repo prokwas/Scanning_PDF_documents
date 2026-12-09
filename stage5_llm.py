@@ -13,6 +13,7 @@ from dotenv import load_dotenv
 from common import load_page_files
 
 warnings.filterwarnings("ignore", category=InsecureRequestWarning)
+load_dotenv()
 GIGACHAT_KEY = os.environ["GIGACHAT_KEY"]
 
 AUTH_URL = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth"

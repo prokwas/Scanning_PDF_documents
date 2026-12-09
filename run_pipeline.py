@@ -9,6 +9,7 @@ from common import load_page_files
 from stage1_render import pdf_to_images
 from stage2_preprocess import preprocess
 # from stage3_ocr import run_structure
+from run_stage3_docker import run_stage3_docker
 from stage4_fragment import run_stage4
 from stage5_llm import run_stage5
 
@@ -48,9 +49,12 @@ def stage2():
 
 def stage3():
     os.makedirs(DIR3, exist_ok=True)
-    pages = run_structure(load_stage2(), DIR3)
-    with open(f'{DIR3}/pages.json', 'w', encoding='utf-8') as f:
-        json.dump(pages, f, ensure_ascii=False, indent=2)
+    root = Path(__file__).resolve().parent
+    run_stage3_docker(root)  
+
+    # pages = run_structure(load_stage2(), DIR3)
+    # with open(f'{DIR3}/pages.json', 'w', encoding='utf-8') as f:
+    #     json.dump(pages, f, ensure_ascii=False, indent=2)
 
 def stage4():
     run_stage4()
