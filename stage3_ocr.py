@@ -7,22 +7,37 @@ from paddleocr import PPStructureV3
 from common import load_page_files
 
 
-# более тяжелая модель
-# pipeline = PPStructureV3(
-#     text_recognition_model_name="eslav_PP-OCRv5_mobile_rec",  # русский
-#     use_doc_orientation_classify=True,   # сканы могут быть на боку
-#     use_doc_unwarping=False,             # плоские сканы: экономим время
-#     use_textline_orientation=True,
-# )
-
-
 pipeline = PPStructureV3(
-    text_detection_model_name="PP-OCRv5_mobile_det",       # легче по памяти и быстрее на CPU
-    text_recognition_model_name="eslav_PP-OCRv5_mobile_rec",
-    use_doc_orientation_classify=True,   # сканы могут быть на боку
-    use_doc_unwarping=False,             # плоские сканы: экономим время
-    use_textline_orientation=True,
+    # 1. Модели детекции и распознавания (отвечают за overall_ocr_res)
+    text_detection_model_name="PP-OCRv5_server_det",       # гораздо ровнее держит длинные строки либо PP-OCRv6_small_det
+    text_recognition_model_name="eslav_PP-OCRv5_mobile_rec", # точнее на цифрах, дробях и знаках №, —, /
+    
+    # 2. Параметры детекции текста
+    #Для листа А3 размер 4000×2828 пикселей соответствует ~242 DPI
+    text_det_limit_side_len=4000, # потому что text_detection_model_params по  умолчанию 4000, 
+    text_det_limit_type="max",  # limit_type="max" картинки меньше 5500 px вообще не будут масштабироваться
+
+    # Поднимаем встроенный предохранитель препроцессора:
+    # text_detection_model_params={"max_side_limit": 6000},  #text_det_limit_side_len -- стоит поменятьтогда 
+
+    text_det_unclip_ratio=1.5,      # уменьшаем с 2.0 до 1.5 — уберёт хвосты соседних строк сверху/снизу
+    text_det_box_thresh=0.65,       # отсечёт мелкие точки/артефакты вроде [45] и [51]
+    
+    # 3. Препроцессинг (отвечает за заполнение doc_preprocessor_res)
+    use_doc_orientation_classify=True,  # автоповорот страницы на 90/180/270 градусов
+    use_doc_unwarping=False,            # выпрямление изогнутых страниц (для плоских сканов не нужно)
+    use_textline_orientation=False,     # поворот отдельных строк (отключено для скорости и точности) ВАЖНО: отключаем!
+
+    # 4. Явное включение таблиц и отключение лишнего (отвечает за table_res_list и layout_det_res)
+    use_table_recognition=True,     # ЯВНО включаем, чтобы гарантированно получить table_res_list
+    use_region_detection=True,      # ЯВНО включаем детекцию областей (layout_det_res)
+    use_formula_recognition=False,  # отключаем распознавание формул
+    use_chart_recognition=False,    # отключаем распознавание графиков и диаграмм  -- преобразование их в значения
+    use_seal_recognition=False,     # отключаем распознавание круглых печатей 
+
 )
+
+
 
 
 def _mean_rec_score(res) -> float | None:
@@ -56,15 +71,16 @@ def run_structure(images: list, out_dir="dir_debug/stage3") -> list[dict]:
             # визуализации этой страницы — внутри её папки
             res.save_to_img(save_path=str(page_dir))
             # полный сырой результат — архив под явным именем
-            res.save_to_json(save_path=str(page_dir / f"{stem}_res.json"))
+            res.save_to_json(save_path=str(page_dir / f"{stem}_res.json"), ensure_ascii=False)
 
-            # компактный контракт для шага 4
+            # компактное представление для шага 4
             blocks = [{"block_id": b.get("block_id"),
                        "block_order": b.get("block_order"),
                        "block_label": b["block_label"],
                        "block_content": b.get("block_content") or "",
                        "block_bbox": b["block_bbox"]}
                       for b in res.json["res"]["parsing_res_list"]]
+            
             pages.append({"page": page_no,
                           "source": stem,
                           "mean_rec_score": _mean_rec_score(res),
@@ -81,13 +97,27 @@ def run_structure(images: list, out_dir="dir_debug/stage3") -> list[dict]:
     return pages
 
 
+def load_stage2(dir_pth) -> list:
+    pages = []
+    for n, path in load_page_files(dir_pth, 'page_*/page_*.png'):
+        img = cv2.imread(path)
+
+        if img is None:
+            print(f'[stage2] не удалось прочитать: {path}')
+            continue
+        
+        pages.append((n, str(path), img))
+    return pages
+
+
 if __name__ == "__main__":
     import cv2
 
     DIR2 = "dir_debug/stage2"
     DIR3 = "dir_debug/stage3"
 
-    pages = [(n, path, cv2.imread(path)) for n, path in load_page_files(DIR2)]
+    # pages = [(n, path, cv2.imread(path)) for n, path in load_page_files(DIR2)]
+    pages = load_stage2(DIR2)
     print(f"страниц к обработке: {len(pages)}")
 
     out = run_structure(pages, DIR3)

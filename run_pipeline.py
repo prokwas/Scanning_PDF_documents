@@ -10,10 +10,12 @@ from stage1_render import pdf_to_images
 from stage2_preprocess import preprocess
 # from stage3_ocr import run_structure
 from run_stage3_docker import run_stage3_docker
-from stage4_fragment import run_stage4
-from stage5_llm import run_stage5
 
-from debug_check_stages.stage2_check import check_stage2
+from stage4_prepare import run_stage4
+from stage5_prepare import run_stage5
+from stage6_llm_request import run_stage6
+from stage7_merge_equipment import run_stage7
+
 
 
 PDF = Path(__file__).resolve().parent / 'data' / 'ИТП_15стр.pdf'
@@ -27,11 +29,6 @@ def load_stage1() -> list:
     return [(n, Image.open(path).convert('RGB')) for n, path in load_page_files(DIR1, "page_*.png")]
 
 
-def load_stage2() -> list:
-    return [(n, cv2.imread(path)) for n, path in load_page_files(DIR2, "page_*.png")]
-
-
-
 def stage1():
     os.makedirs(DIR1, exist_ok=True)
     for i, img in pdf_to_images(str(PDF)):
@@ -39,22 +36,21 @@ def stage1():
 
 
 def stage2():
-    os.makedirs(DIR2, exist_ok=True)
     for i, img in load_stage1():
-        proc, metrics = preprocess(img)
-        cv2.imwrite(f'{DIR2}/page_{i}.png', proc)
+        page_dir = Path(DIR2) / f'page_{i}'
+        page_dir.mkdir(parents=True, exist_ok=True)
 
-        # report = check_stage2(img, proc, metrics, i)
-        # print(report)  
+        proc, metrics = preprocess(img)
+        cv2.imwrite(str(page_dir / f'page_{i}.png'), proc)
+
+        with open(page_dir / f'metrics_page_{i}.json', 'w', encoding='utf-8') as f:
+            json.dump(metrics, f, ensure_ascii=False, indent=2)
+
 
 def stage3():
-    os.makedirs(DIR3, exist_ok=True)
     root = Path(__file__).resolve().parent
     run_stage3_docker(root)  
 
-    # pages = run_structure(load_stage2(), DIR3)
-    # with open(f'{DIR3}/pages.json', 'w', encoding='utf-8') as f:
-    #     json.dump(pages, f, ensure_ascii=False, indent=2)
 
 def stage4():
     run_stage4()
@@ -63,12 +59,20 @@ def stage4():
 def stage5():
     run_stage5()
 
+def stage6():
+    run_stage6()
+
+def stage7():
+    run_stage7()
+
 if __name__ == '__main__':
     # stage1()   # закомментировать, когда dir_debug/stage1 заполнен
     # stage2()   
     # stage3()
     # stage4()
-    stage5()
+    # stage5()
+    # stage6()
+    stage7()
 
 
 
