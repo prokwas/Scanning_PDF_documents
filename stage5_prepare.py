@@ -209,7 +209,7 @@ def make_chunk_request(chunk: dict, chunk_index: int) -> dict:
 
 # === 4. ОСНОВНОЙ ПРОХОД ========================================================
 
-def ъrun_stage5(sources_dir: Path = STAGE4_DIR, out_dir: Path = STAGE5_DIR) -> list[dict]:
+def run_stage5(sources_dir: Path = STAGE4_DIR, out_dir: Path = STAGE5_DIR) -> list[dict]:
     """Читает dir_debug/stage4/page_N/page_N.json, делит на чанки, сохраняет запросы.
 
     Возвращает список созданных чанков с информацией о файлах запросов.

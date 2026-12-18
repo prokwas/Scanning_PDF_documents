@@ -7,9 +7,9 @@ import streamlit as st
 from pathlib import Path
 from dotenv import load_dotenv
 
-from services.project_service import list_projects, load_project, get_job_dir
-from ui.projects import render_sidebar, render_project_overview, render_pipeline_controls
-from ui.pipeline import render_pipeline_stages
+from services.project_service import list_projects, load_project, get_job_dir, reset_pipeline_flags_if_needed
+from ui.projects import render_sidebar, render_project_overview
+from ui.pipeline import render_pipeline_stages, render_pipeline_controls
 from ui.artifacts import render_artifacts
 from ui.review import render_review
 
@@ -59,6 +59,9 @@ def main():
         """)
         return
 
+    # Восстанавливаем состояние pipeline после перезагрузки
+    reset_pipeline_flags_if_needed(selected_job_id)
+
     # Загружаем проект
     project = load_project(selected_job_id)
     if not project:
@@ -68,9 +71,15 @@ def main():
 
     # Авто-обновление страницы пока pipeline выполняется,
     # чтобы оператор видел актуальные статусы этапов и логи в реальном времени.
+    # Ограничение: не чаще раза в 3 секунды, чтобы избежать бесконечного ререндера.
     if project.get("pipeline_running"):
-        time.sleep(2)
-        st.rerun()
+        import time as _time
+        now = _time.time()
+        last_rerun = st.session_state.get("_last_rerun", 0)
+        if now - last_rerun > 3:
+            st.session_state["_last_rerun"] = now
+            _time.sleep(1)
+            st.rerun()
 
     # Навигация по разделам
     tab1, tab2, tab3, tab4, tab5 = st.tabs([

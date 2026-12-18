@@ -156,3 +156,15 @@ streamlit run app.py
 - ✅ Защита от одновременного запуска двух pipeline для одного проекта
 - ✅ Проверка расширения загружаемого файла
 - ✅ GIGACHAT_KEY через переменную окружения
+
+
+## Демонстрация
+
+![](docs/img/1.png)
+![](docs/img/2.png)
+![](docs/img/3.png)
+![](docs/img/4.png)
+![](docs/img/5.png)
+![](docs/img/6.png)
+![](docs/img/7.png)
+![](docs/img/8.png)

@@ -186,33 +186,38 @@ def run_stage3(job_id: str) -> bool:
         return False
 
     try:
-        # Запускаем stage3 через Docker (существующий механизм)
-        # run_stage3_docker ожидает project_root и использует dir_debug/stage2 и dir_debug/check_stage3
-        # Нам нужно адаптировать пути под job_dir
         from run_stage3_docker import run_stage3_docker
 
-        # Временно подменяем рабочую директорию
+        # docker_stage3.sh монтирует $PWD:/work и запускает stage3_ocr.py из /work.
+        # stage3_ocr.py и common.py находятся в корне проекта, поэтому копируем их
+        # в job_dir, чтобы Docker контейнер нашёл их по пути /work/stage3_ocr.py.
+        project_root = Path(__file__).resolve().parent
+        for fname in ("stage3_ocr.py", "common.py"):
+            src = project_root / fname
+            dst = job_dir / fname
+            if src.exists():
+                import shutil
+                shutil.copy2(str(src), str(dst))
+
+        # run_stage3_docker запускает docker_stage3.sh, который монтирует
+        # текущую рабочую директорию в контейнер как /work и выполняет
+        # stage3_ocr.py. stage3_ocr.py использует относительные пути
+        # dir_debug/stage2 и dir_debug/stage3, поэтому запускаем Docker из job_dir.
+        # Скрипт docker_stage3.sh берём из корня проекта.
         orig_cwd = os.getcwd()
-        os.chdir(str(job_dir))
+        try:
+            run_stage3_docker(cwd=job_dir)
+        finally:
+            os.chdir(orig_cwd)
 
-        # Создаём симлинки или копируем, чтобы Docker скрипт нашёл stage2
-        # run_stage3_docker вызывает docker_stage3.sh который запускает stage3_ocr.py
-        # stage3_ocr.py использует dir_debug/stage2 и dir_debug/stage3
-        # Нам нужно убедиться, что пути совпадают
-
-        # Запускаем stage3_ocr.py напрямую с нашими путями
-        from stage3_ocr import load_stage2, run_structure
-
-        pages_data = load_stage2(str(stage2_dir))
-        if not pages_data:
-            _update_stage(job_id, 3, "Ошибка", "Не удалось загрузить изображения из stage2")
-            return False
-
-        run_structure(pages_data, str(stage3_dir))
-
-        os.chdir(orig_cwd)
         _update_stage(job_id, 3, "Завершён")
         return True
+    except FileNotFoundError as e:
+        _update_stage(job_id, 3, "Ошибка", f"Docker не найден: {e}")
+        return False
+    except RuntimeError as e:
+        _update_stage(job_id, 3, "Ошибка", f"Ошибка Docker: {e}")
+        return False
     except Exception as e:
         _update_stage(job_id, 3, "Ошибка", str(e))
         return False
@@ -295,14 +300,6 @@ def run_stage7(job_id: str) -> bool:
         finally:
             os.chdir(orig_cwd)
 
-        # Копируем результаты из job_dir/dir_debug/stage7 в итоговую папку этапа 7
-        # (run_stage7 пишет в dir_debug/stage7 относительно job_dir)
-        default_stage7 = job_dir / "dir_debug" / "stage7"
-        if default_stage7.exists():
-            import shutil
-            if stage7_dir.exists():
-                shutil.rmtree(str(stage7_dir))
-            shutil.copytree(str(default_stage7), str(stage7_dir))
         _update_stage(job_id, 7, "Завершён")
         return True
     except Exception as e:
@@ -415,7 +412,48 @@ def run_full_pipeline(job_id: str) -> bool:
             set_pipeline_flag(job_id, "pipeline_running", False)
             return False
 
-    set_pipeline_flag(job_id, "pipeline_running", False)
+    try:
+        for stage_id in range(1, 8):
+            # Проверяем флаг остановки перед каждым этапом
+            if not _check_control_flag(job_id):
+                set_pipeline_flag(job_id, "pipeline_running", False)
+                set_pipeline_flag(job_id, "pipeline_stopped", True)
+                _log(job_id, "Pipeline остановлен пользователем")
+                return False
+
+            # Проверяем флаг паузы
+            if not _check_control_flag(job_id):
+                # Это pause — ждём
+                pass
+
+            # Пропускаем уже завершённые этапы
+            project = load_project(job_id)
+            stages = project.get("stages", [])
+            stage_map = {s["id"]: s for s in stages}
+            if stage_id in stage_map and stage_map[stage_id]["status"] == "Завершён":
+                _log(job_id, f"Этап {stage_id} уже завершён, пропускаем")
+                continue
+
+            success = run_single_stage(job_id, stage_id)
+            if not success:
+                # Проверяем, была ли остановка/пауза
+                project = load_project(job_id)
+                if project.get("pipeline_stopped"):
+                    set_pipeline_flag(job_id, "pipeline_running", False)
+                    return False
+                if project.get("pipeline_paused"):
+                    set_pipeline_flag(job_id, "pipeline_running", False)
+                    return False
+                # Ошибка этапа — прерываем pipeline
+                set_pipeline_flag(job_id, "pipeline_running", False)
+                return False
+    finally:
+        # Гарантированный сброс флагов при любом исходе
+        set_pipeline_flag(job_id, "pipeline_running", False)
+        set_pipeline_flag(job_id, "pipeline_stopped", False)
+        _log(job_id, "Pipeline флаги сброшены в finally блоке")
+
+    # Финальное сохранение проекта
     project = load_project(job_id)
     if project:
         project["status"] = "Завершён"

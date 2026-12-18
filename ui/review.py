@@ -296,24 +296,42 @@ def _render_pdf_comparison(job_id: str, merged: dict, review: dict):
     selected_idx = pos_options[selected_name]
     pos = positions[selected_idx]
 
+    pages = pos.get("pages", [])
+
     col1, col2 = st.columns(2)
 
     with col1:
         st.write("**Страница PDF**")
-        pages = pos.get("pages", [])
         if pages:
-            page_num = pages[0]  # Показываем первую страницу
+            # Если страниц несколько — селектор для выбора конкретной
+            if len(pages) > 1:
+                page_num = st.selectbox(
+                    "Номер страницы",
+                    options=pages,
+                    key=f"pdf_page_select_{job_id}",
+                )
+            else:
+                page_num = pages[0]
+
             # Ищем PNG изображение страницы
             from services.artifact_service import get_job_dir_path
             job_dir = get_job_dir_path(job_id)
-            png_path = job_dir / "dir_debug" / "stage1" / f"page_{page_num}.png"
-            if not png_path.exists():
-                png_path = job_dir / "dir_debug" / "stage2" / f"page_{page_num}" / f"page_{page_num}.png"
 
-            if png_path.exists():
+            png_path = None
+            # Пробуем этап 1 (оригинальные изображения страниц)
+            candidate = job_dir / "dir_debug" / "stage1" / f"page_{page_num}.png"
+            if candidate.exists():
+                png_path = candidate
+            else:
+                # Пробуем этап 2 (предобработанные)
+                candidate = job_dir / "dir_debug" / "stage2" / f"page_{page_num}" / f"page_{page_num}.png"
+                if candidate.exists():
+                    png_path = candidate
+
+            if png_path:
                 st.image(str(png_path), caption=f"Страница {page_num}", use_column_width=True)
             else:
-                st.info(f"Изображение страницы {page_num} не найдено")
+                st.info(f"Изображение страницы {page_num} не найдено. Запустите этап 1 (PDF → изображения).")
         else:
             st.info("Информация о странице недоступна")
 

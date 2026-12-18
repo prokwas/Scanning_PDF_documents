@@ -199,3 +199,25 @@ def get_all_stages(job_id: str) -> list[dict]:
     if not project:
         return []
     return project["stages"]
+
+def reset_pipeline_flags_if_needed(job_id: str) -> None:
+    """
+    Восстанавливает корректное состояние pipeline после аварийного завершения.
+    Если pipeline_running=True, но все этапы в статусе 'Завершён' — сбрасываем флаг.
+    
+    Используется при инициализации Streamlit для восстановления состояния
+    проекта после перезагрузки приложения.
+    """
+    project = load_project(job_id)
+    if not project:
+        return
+    
+    if project.get("pipeline_running"):
+        # Проверяем статусы всех этапов
+        all_completed = all(
+            s["status"] == "Завершён" for s in project.get("stages", [])
+        )
+        if all_completed:
+            # Pipeline завершен, но флаг не сбросился — сбрасываем
+            set_pipeline_flag(job_id, "pipeline_running", False)
+            set_pipeline_flag(job_id, "pipeline_stopped", False)

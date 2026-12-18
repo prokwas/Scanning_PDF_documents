@@ -2,9 +2,18 @@ import subprocess
 import sys
 from pathlib import Path
 
-def run_stage3_docker(project_root: Path | None = None) -> None:
+def run_stage3_docker(project_root: Path | None = None, cwd: Path | None = None) -> None:
+    """
+    Запускает stage3 через Docker.
+
+    Args:
+        project_root: Директория, где искать docker_stage3.sh (по умолчанию — корень проекта).
+        cwd: Рабочая директория для subprocess (по умолчанию — project_root).
+             Используется, когда нужно запустить Docker из job_dir, а скрипт взять из корня проекта.
+    """
     project_root = project_root or Path(__file__).resolve().parent
     script = project_root / "docker_stage3.sh"
+    run_cwd = cwd or project_root
 
     if not script.exists():
         raise FileNotFoundError(f"Не найден скрипт: {script}")
@@ -12,7 +21,7 @@ def run_stage3_docker(project_root: Path | None = None) -> None:
     print(f"[stage3] запускаю {script.name} ...")
     proc = subprocess.Popen(
         ["bash", str(script)],           # bash — на случай, если файл не executable
-        cwd=project_root,
+        cwd=str(run_cwd),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,        # слить stderr в stdout, чтобы не терять строки
         text=True,
