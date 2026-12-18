@@ -1,0 +1,83 @@
+{
+  "job_id": "3285c481-201d-4e31-8b3f-0412c04df2d2",
+  "pdf_name": "ИТП_6_и_10_стр_из_15).pdf",
+  "created_at": "2026-12-18T07:14:54.304458",
+  "updated_at": "2026-12-18T08:04:16.737219",
+  "status": "Ожидает",
+  "stages": [
+    {
+      "id": 1,
+      "name": "PDF → изображения",
+      "module": "stage1",
+      "status": "Завершён",
+      "started_at": "2026-12-18 08:03:02",
+      "finished_at": "2026-12-18 08:03:05",
+      "duration_seconds": 3.07,
+      "error": "Этап 1 завершён с кодом 1"
+    },
+    {
+      "id": 2,
+      "name": "Предобработка изображений",
+      "module": "stage2",
+      "status": "Завершён",
+      "started_at": "2026-12-18 08:03:14",
+      "finished_at": "2026-12-18 08:03:40",
+      "duration_seconds": 25.19,
+      "error": null
+    },
+    {
+      "id": 3,
+      "name": "OCR и распознавание таблиц",
+      "module": "stage3",
+      "status": "Ошибка",
+      "started_at": "2026-12-18 08:04:10",
+      "finished_at": "2026-12-18 08:04:16",
+      "duration_seconds": null,
+      "error": "Этап 3 завершён с кодом 1"
+    },
+    {
+      "id": 4,
+      "name": "Подготовка и структурирование данных",
+      "module": "stage4",
+      "status": "Ожидает",
+      "started_at": null,
+      "finished_at": null,
+      "duration_seconds": null,
+      "error": null
+    },
+    {
+      "id": 5,
+      "name": "Разбиение текста на чанки",
+      "module": "stage5",
+      "status": "Ожидает",
+      "started_at": null,
+      "finished_at": null,
+      "duration_seconds": null,
+      "error": null
+    },
+    {
+      "id": 6,
+      "name": "Отправка запросов в GigaChat",
+      "module": "stage6",
+      "status": "Ожидает",
+      "started_at": null,
+      "finished_at": null,
+      "duration_seconds": null,
+      "error": null
+    },
+    {
+      "id": 7,
+      "name": "Объединение оборудования и итоговые JSON",
+      "module": "stage7",
+      "status": "Ожидает",
+      "started_at": null,
+      "finished_at": null,
+      "duration_seconds": null,
+      "error": null
+    }
+  ],
+  "current_stage": null,
+  "pipeline_running": false,
+  "pipeline_paused": false,
+  "pipeline_stopped": false
+}

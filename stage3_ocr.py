@@ -7,6 +7,15 @@ from paddleocr import PPStructureV3
 from common import load_page_files
 
 
+DROP_BLOCK_LABELS = {
+    "number",        # номера страниц, штампы формата (А1)
+    "image",         # растровые картинки, логотипы, фрагменты чертежей
+    "seal",          # печати и подписи
+    "chart",         # диаграммы
+    "figure_title",  # подписи к рисункам: даты штампов и прочий мусор
+}
+
+
 pipeline = PPStructureV3(
     # 1. Модели детекции и распознавания (отвечают за overall_ocr_res)
     text_detection_model_name="PP-OCRv5_server_det",       # гораздо ровнее держит длинные строки либо PP-OCRv6_small_det
@@ -67,11 +76,14 @@ def run_structure(images: list, out_dir="dir_debug/stage3") -> list[dict]:
         page_dir = Path(out_dir) / stem              # своя папка под страницу
         page_dir.mkdir(parents=True, exist_ok=True)
 
-        for res in pipeline.predict(input=img):
+        for res in pipeline.predict(input=img, markdown_ignore_labels=list(DROP_BLOCK_LABELS)):
             # визуализации этой страницы — внутри её папки
             res.save_to_img(save_path=str(page_dir))
             # полный сырой результат — архив под явным именем
             res.save_to_json(save_path=str(page_dir / f"{stem}_res.json"), ensure_ascii=False)
+
+            res.save_to_markdown(save_path=str(page_dir))   # таблицы останутся HTML — это дефолт, исключены блоки: DROP_BLOCK_LABELS
+
 
             # компактное представление для шага 4
             blocks = [{"block_id": b.get("block_id"),

@@ -1,0 +1,201 @@
+"""Сервис управления проектами: создание, загрузка, хранение метаданных."""
+
+import json
+import shutil
+import uuid
+from datetime import datetime
+from pathlib import Path
+from typing import Optional
+
+STORAGE_ROOT = Path(__file__).resolve().parent.parent / "storage"
+JOBS_DIR = STORAGE_ROOT / "jobs"
+
+# 7 этапов pipeline
+PIPELINE_STAGES = [
+    {"id": 1, "name": "PDF → изображения", "module": "stage1"},
+    {"id": 2, "name": "Предобработка изображений", "module": "stage2"},
+    {"id": 3, "name": "OCR и распознавание таблиц", "module": "stage3"},
+    {"id": 4, "name": "Подготовка и структурирование данных", "module": "stage4"},
+    {"id": 5, "name": "Разбиение текста на чанки", "module": "stage5"},
+    {"id": 6, "name": "Отправка запросов в GigaChat", "module": "stage6"},
+    {"id": 7, "name": "Объединение оборудования и итоговые JSON", "module": "stage7"},
+]
+
+STAGE_STATUSES = [
+    "Ожидает",
+    "Выполняется",
+    "Завершён",
+    "Ошибка",
+    "Приостановлен",
+    "Пропущен",
+]
+
+
+def ensure_storage() -> None:
+    """Создаёт корневую директорию хранения, если её нет."""
+    JOBS_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def create_job(pdf_path: Path, pdf_name: str) -> str:
+    """
+    Создаёт новый проект для загруженного PDF.
+
+    Args:
+        pdf_path: Путь к загруженному PDF-файлу.
+        pdf_name: Исходное имя файла.
+
+    Returns:
+        job_id: Уникальный идентификатор проекта.
+    """
+    ensure_storage()
+    job_id = str(uuid.uuid4())
+    job_dir = JOBS_DIR / job_id
+
+    # Создаём структуру директорий
+    (job_dir / "source.pdf").parent.mkdir(parents=True, exist_ok=True)
+    (job_dir / "dir_debug").mkdir(parents=True, exist_ok=True)
+    (job_dir / "final").mkdir(parents=True, exist_ok=True)
+    (job_dir / "logs").mkdir(parents=True, exist_ok=True)
+
+    # Копируем исходный PDF
+    shutil.copy2(str(pdf_path), str(job_dir / "source.pdf"))
+
+    # Инициализируем метаданные проекта
+    now = datetime.now().isoformat()
+    stages = []
+    for s in PIPELINE_STAGES:
+        stages.append({
+            "id": s["id"],
+            "name": s["name"],
+            "module": s["module"],
+            "status": "Ожидает",
+            "started_at": None,
+            "finished_at": None,
+            "duration_seconds": None,
+            "error": None,
+        })
+
+    project = {
+        "job_id": job_id,
+        "pdf_name": pdf_name,
+        "created_at": now,
+        "updated_at": now,
+        "status": "Ожидает",
+        "stages": stages,
+        "current_stage": None,
+        "pipeline_running": False,
+        "pipeline_paused": False,
+        "pipeline_stopped": False,
+    }
+
+    _save_project(job_id, project)
+    return job_id
+
+
+def get_job_dir(job_id: str) -> Path:
+    """Возвращает путь к директории проекта."""
+    return JOBS_DIR / job_id
+
+
+def load_project(job_id: str) -> Optional[dict]:
+    """Загружает метаданные проекта из project.json."""
+    project_path = JOBS_DIR / job_id / "project.json"
+    if not project_path.exists():
+        return None
+    with open(project_path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _save_project(job_id: str, project: dict) -> None:
+    """Сохраняет метаданные проекта в project.json."""
+    project["updated_at"] = datetime.now().isoformat()
+    project_path = JOBS_DIR / job_id / "project.json"
+    with open(project_path, "w", encoding="utf-8") as f:
+        json.dump(project, f, ensure_ascii=False, indent=2)
+
+
+def list_projects() -> list[dict]:
+    """Возвращает список всех проектов с базовой информацией."""
+    ensure_storage()
+    projects = []
+    for job_dir in sorted(JOBS_DIR.iterdir(), key=lambda p: p.name, reverse=True):
+        if not job_dir.is_dir():
+            continue
+        project = load_project(job_dir.name)
+        if project:
+            projects.append({
+                "job_id": project["job_id"],
+                "pdf_name": project["pdf_name"],
+                "created_at": project["created_at"],
+                "updated_at": project["updated_at"],
+                "status": project["status"],
+                "pipeline_running": project.get("pipeline_running", False),
+            })
+    return projects
+
+
+def delete_project(job_id: str) -> bool:
+    """Удаляет проект и все его файлы. Возвращает True при успехе."""
+    job_dir = JOBS_DIR / job_id
+    if not job_dir.exists():
+        return False
+    shutil.rmtree(str(job_dir))
+    return True
+
+
+def update_stage_status(
+    job_id: str,
+    stage_id: int,
+    status: str,
+    error: Optional[str] = None,
+    started_at: Optional[str] = None,
+    finished_at: Optional[str] = None,
+    duration_seconds: Optional[float] = None,
+) -> None:
+    """Обновляет статус этапа в project.json."""
+    project = load_project(job_id)
+    if not project:
+        return
+
+    for stage in project["stages"]:
+        if stage["id"] == stage_id:
+            stage["status"] = status
+            if error is not None:
+                stage["error"] = error
+            if started_at is not None:
+                stage["started_at"] = started_at
+            if finished_at is not None:
+                stage["finished_at"] = finished_at
+            if duration_seconds is not None:
+                stage["duration_seconds"] = duration_seconds
+            break
+
+    _save_project(job_id, project)
+
+
+def set_pipeline_flag(job_id: str, flag: str, value: bool) -> None:
+    """Устанавливает флаг конвейера (pipeline_running, pipeline_paused, pipeline_stopped)."""
+    project = load_project(job_id)
+    if not project:
+        return
+    project[flag] = value
+    _save_project(job_id, project)
+
+
+def get_stage(job_id: str, stage_id: int) -> Optional[dict]:
+    """Возвращает информацию об этапе по его ID."""
+    project = load_project(job_id)
+    if not project:
+        return None
+    for stage in project["stages"]:
+        if stage["id"] == stage_id:
+            return stage
+    return None
+
+
+def get_all_stages(job_id: str) -> list[dict]:
+    """Возвращает список всех этапов проекта."""
+    project = load_project(job_id)
+    if not project:
+        return []
+    return project["stages"]

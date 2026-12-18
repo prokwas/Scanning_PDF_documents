@@ -13,9 +13,11 @@
 #
 # max_tokens для модели = 3000 * число страниц в чанке.
 
-import json
+import os
 import re
+import json
 from pathlib import Path
+from dotenv import load_dotenv
 
 from common import load_page_files
 
@@ -23,6 +25,9 @@ STAGE4_DIR = Path("dir_debug/stage4")
 STAGE5_DIR = Path("dir_debug/stage5")
 
 MAX_TOKENS_PER_CHUNK = 12000  # лимит входных токенов на чанк (единый параметр)
+
+GIGA_MODEL = os.getenv("GIGA_MODEL", "GigaChat")
+
 
 # Приближённая оценка токенов для русского текста: ~3 символа на токен.
 # Если tiktoken доступен — можно заменить на точный подсчёт.
@@ -192,7 +197,7 @@ def make_chunk_request(chunk: dict, chunk_index: int) -> dict:
     max_tokens = 3000 * len(pages)
 
     return {
-        "model": "GigaChat",
+        "model": GIGA_MODEL,
         "messages": [
             {"role": "system", "content": build_system_prompt(page_range)},
             {"role": "user", "content": chunk["text"]},
@@ -204,7 +209,7 @@ def make_chunk_request(chunk: dict, chunk_index: int) -> dict:
 
 # === 4. ОСНОВНОЙ ПРОХОД ========================================================
 
-def run_stage5(sources_dir: Path = STAGE4_DIR, out_dir: Path = STAGE5_DIR) -> list[dict]:
+def ъrun_stage5(sources_dir: Path = STAGE4_DIR, out_dir: Path = STAGE5_DIR) -> list[dict]:
     """Читает dir_debug/stage4/page_N/page_N.json, делит на чанки, сохраняет запросы.
 
     Возвращает список созданных чанков с информацией о файлах запросов.

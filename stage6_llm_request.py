@@ -26,10 +26,11 @@ from common import load_page_files
 
 warnings.filterwarnings("ignore", category=InsecureRequestWarning)
 load_dotenv()
+
 GIGACHAT_KEY = os.environ["GIGACHAT_KEY"]
+GIGA_DOMEN = os.environ["GIGA_DOMEN"]
 
 AUTH_URL = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth"
-CHAT_URL = "https://gigachat.devices.sberbank.ru/api/v1/chat/completions"
 
 STAGE5_DIR = Path("dir_debug/stage5")
 STAGE6_DIR = Path("dir_debug/stage6")
@@ -59,7 +60,7 @@ def send_request(payload: dict) -> dict:
         "Accept": "application/json",
         "Authorization": f"Bearer {_token}",
     }
-    resp = requests.post(CHAT_URL, headers=headers, json=payload, verify=False, timeout=120)
+    resp = requests.post(GIGA_DOMEN, headers=headers, json=payload, verify=False, timeout=120)
     resp.raise_for_status()
     return resp.json()
 
