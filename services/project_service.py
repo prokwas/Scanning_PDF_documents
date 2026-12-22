@@ -9,6 +9,9 @@ from typing import Optional
 
 STORAGE_ROOT = Path(__file__).resolve().parent.parent / "storage"
 JOBS_DIR = STORAGE_ROOT / "jobs"
+CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
+GROUPS_CONFIG_PATH = CONFIG_DIR / "extraction_groups.json"
+
 
 # 7 этапов pipeline
 PIPELINE_STAGES = [
@@ -36,13 +39,19 @@ def ensure_storage() -> None:
     JOBS_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def create_job(pdf_path: Path, pdf_name: str) -> str:
+def create_job(pdf_path: Path, pdf_name: str, task_name: str = None,
+               subdivision_name: str = None, group_name: str = None,
+               selected_systems: list = None) -> str:
     """
     Создаёт новый проект для загруженного PDF.
 
     Args:
         pdf_path: Путь к загруженному PDF-файлу.
         pdf_name: Исходное имя файла.
+        task_name: Название задачи (по умолчанию имя файла).
+        subdivision_name: Название подразделения.
+        group_name: Название группы оборудования.
+        selected_systems: Список выбранных систем.
 
     Returns:
         job_id: Уникальный идентификатор проекта.
@@ -78,6 +87,10 @@ def create_job(pdf_path: Path, pdf_name: str) -> str:
     project = {
         "job_id": job_id,
         "pdf_name": pdf_name,
+        "task_name": task_name or pdf_name,
+        "subdivision_name": subdivision_name or "",
+        "group_name": group_name or "",
+        "selected_systems": selected_systems or [],
         "created_at": now,
         "updated_at": now,
         "status": "Ожидает",
@@ -125,7 +138,10 @@ def list_projects() -> list[dict]:
         if project:
             projects.append({
                 "job_id": project["job_id"],
+                "task_name": project.get("task_name", project["pdf_name"]),
                 "pdf_name": project["pdf_name"],
+                "subdivision_name": project.get("subdivision_name", ""),
+                "group_name": project.get("group_name", ""),
                 "created_at": project["created_at"],
                 "updated_at": project["updated_at"],
                 "status": project["status"],
@@ -221,3 +237,124 @@ def reset_pipeline_flags_if_needed(job_id: str) -> None:
             # Pipeline завершен, но флаг не сбросился — сбрасываем
             set_pipeline_flag(job_id, "pipeline_running", False)
             set_pipeline_flag(job_id, "pipeline_stopped", False)
+
+
+# ============================================================================
+# Методы для работы с группами и системами оборудования
+# ============================================================================
+
+def load_groups_config() -> dict:
+    """Загружает конфигурацию групп и систем из JSON-файла."""
+    if not GROUPS_CONFIG_PATH.exists():
+        return {"groups": [], "system_catalog": []}
+    with open(GROUPS_CONFIG_PATH, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def get_groups() -> list[dict]:
+    """Возвращает список всех групп оборудования."""
+    config = load_groups_config()
+    return config.get("groups", [])
+
+
+def get_group_names() -> list[str]:
+    """Возвращает список имён всех групп."""
+    return [g["name"] for g in get_groups()]
+
+
+def get_group_by_name(group_name: str) -> Optional[dict]:
+    """Возвращает группу по её названию."""
+    for group in get_groups():
+        if group["name"] == group_name:
+            return group
+    return None
+
+
+def get_group_systems(group_name: str) -> list[str]:
+    """Возвращает стандартный список систем для указанной группы."""
+    group = get_group_by_name(group_name)
+    if group:
+        return group.get("systems", [])
+    return []
+
+
+def get_system_catalog() -> list[str]:
+    """Возвращает общий справочник всех доступных систем."""
+    config = load_groups_config()
+    return config.get("system_catalog", [])
+
+
+def add_group(group_name: str, systems: list = None) -> bool:
+    """Добавляет новую группу в конфигурацию."""
+    config = load_groups_config()
+    groups = config.get("groups", [])
+
+    # Проверяем, что группа с таким именем не существует
+    if any(g["name"] == group_name for g in groups):
+        return False
+
+    new_group = {
+        "id": group_name.lower().replace(" ", "_"),
+        "name": group_name,
+        "systems": systems or [],
+    }
+    groups.append(new_group)
+    config["groups"] = groups
+    _save_groups_config(config)
+    return True
+
+
+def delete_group(group_name: str) -> bool:
+    """Удаляет группу из конфигурации."""
+    config = load_groups_config()
+    groups = config.get("groups", [])
+    original_len = len(groups)
+    config["groups"] = [g for g in groups if g["name"] != group_name]
+
+    if len(config["groups"]) < original_len:
+        _save_groups_config(config)
+        return True
+    return False
+
+
+def add_system_to_group(group_name: str, system_name: str) -> bool:
+    """Добавляет систему в группу (только для конкретного экземпляра, не меняя шаблон)."""
+    config = load_groups_config()
+    groups = config.get("groups", [])
+
+    for group in groups:
+        if group["name"] == group_name:
+            systems = group.get("systems", [])
+            if system_name not in systems:
+                systems.append(system_name)
+                group["systems"] = systems
+                _save_groups_config(config)
+                return True
+            return False  # Система уже есть в группе
+
+    return False
+
+
+def remove_system_from_group(group_name: str, system_name: str) -> bool:
+    """Удаляет систему из группы."""
+    config = load_groups_config()
+    groups = config.get("groups", [])
+
+    for group in groups:
+        if group["name"] == group_name:
+            systems = group.get("systems", [])
+            if system_name in systems:
+                systems.remove(system_name)
+                group["systems"] = systems
+                _save_groups_config(config)
+                return True
+            return False
+
+    return False
+
+
+def _save_groups_config(config: dict) -> None:
+    """Сохраняет конфигурацию групп в JSON-файл."""
+    GROUPS_CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with open(GROUPS_CONFIG_PATH, "w", encoding="utf-8") as f:
+        json.dump(config, f, ensure_ascii=False, indent=2)
