@@ -160,6 +160,7 @@ streamlit run app.py
 
 ## Демонстрация
 
+![](docs/img/0.png)
 ![](docs/img/1.png)
 ![](docs/img/2.png)
 ![](docs/img/3.png)
