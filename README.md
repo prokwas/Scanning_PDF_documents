@@ -154,4 +154,4 @@ streamlit run app.py
 ![](docs/img/5.png)
 ![](docs/img/6.png)
 ![](docs/img/7.png)
-![](docs/img/8.png)
+
