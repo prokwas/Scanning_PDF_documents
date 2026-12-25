@@ -1,0 +1,93 @@
+{
+  "job_id": "316fc083-f56b-488e-9c60-047b6afeb3ca",
+  "pdf_name": "ИТП_6_и_10_стр_из_15) — копия.pdf",
+  "task_name": "ИТП_6_и_10_стр_из_15) — копия.pdf",
+  "subdivision_name": "Нивы Петровой 6/1",
+  "group_name": "ИТП",
+  "selected_systems": [
+    "Отопление",
+    "ГВС",
+    "Вентиляция",
+    "Узлы учета тепловой энергии и контрольно-измерительные приборы",
+    "новый день"
+  ],
+  "created_at": "2026-12-25T14:58:52.359002",
+  "updated_at": "2026-12-25T15:09:31.732055",
+  "status": "Завершён",
+  "stages": [
+    {
+      "id": 1,
+      "name": "PDF → изображения",
+      "module": "stage1",
+      "status": "Завершён",
+      "started_at": "2026-12-25 15:00:39",
+      "finished_at": "2026-12-25 15:00:43",
+      "duration_seconds": 4.08,
+      "error": null
+    },
+    {
+      "id": 2,
+      "name": "Предобработка изображений",
+      "module": "stage2",
+      "status": "Завершён",
+      "started_at": "2026-12-25 15:00:43",
+      "finished_at": "2026-12-25 15:01:12",
+      "duration_seconds": 29.26,
+      "error": null
+    },
+    {
+      "id": 3,
+      "name": "OCR и распознавание таблиц",
+      "module": "stage3",
+      "status": "Завершён",
+      "started_at": "2026-12-25 15:01:12",
+      "finished_at": "2026-12-25 15:09:11",
+      "duration_seconds": 478.57,
+      "error": null
+    },
+    {
+      "id": 4,
+      "name": "Подготовка и структурирование данных",
+      "module": "stage4",
+      "status": "Завершён",
+      "started_at": "2026-12-25 15:09:11",
+      "finished_at": "2026-12-25 15:09:12",
+      "duration_seconds": 0.56,
+      "error": null
+    },
+    {
+      "id": 5,
+      "name": "Разбиение текста на чанки",
+      "module": "stage5",
+      "status": "Завершён",
+      "started_at": "2026-12-25 15:09:12",
+      "finished_at": "2026-12-25 15:09:12",
+      "duration_seconds": 0.03,
+      "error": null
+    },
+    {
+      "id": 6,
+      "name": "Отправка запросов в GigaChat",
+      "module": "stage6",
+      "status": "Завершён",
+      "started_at": "2026-12-25 15:09:12",
+      "finished_at": "2026-12-25 15:09:30",
+      "duration_seconds": 18.39,
+      "error": null
+    },
+    {
+      "id": 7,
+      "name": "Объединение оборудования и итоговые JSON",
+      "module": "stage7",
+      "status": "Завершён",
+      "started_at": "2026-12-25 15:09:30",
+      "finished_at": "2026-12-25 15:09:30",
+      "duration_seconds": 0.32,
+      "error": null
+    }
+  ],
+  "current_stage": null,
+  "pipeline_running": false,
+  "pipeline_paused": false,
+  "pipeline_stopped": false
+}

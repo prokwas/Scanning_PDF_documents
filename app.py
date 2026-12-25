@@ -36,8 +36,26 @@ def main():
         initial_sidebar_state="expanded",
     )
 
+    # Верхний отступ области контента: оставляем место под фиксированную шапку Streamlit,
+    # чтобы заголовок не перекрывался ею, но при этом не было лишнего «воздуха».
+    st.markdown(
+        """
+        <style>
+            .block-container,
+            [data-testid="stMainBlockContainer"] {
+                padding-top: 3.5rem;
+            }
+            /* Шапка Streamlit не должна визуально перекрывать заголовок */
+            header[data-testid="stHeader"] {
+                background: transparent;
+            }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
     st.markdown("""
-    <h3 style='margin-top: -2rem; margin-bottom: 0.5rem;'>📄 Извлечение оборудования из сканированных PDF</h3>
+    <h3 style='margin-top: 0; margin-bottom: 0.5rem;'>📄 Извлечение оборудования из сканированных PDF</h3>
     """, unsafe_allow_html=True)
 
     # Инициализация session_state
@@ -74,7 +92,6 @@ def main():
             # Восстанавливаем состояние pipeline после перезагрузки
             reset_pipeline_flags_if_needed(st.session_state["selected_job_id"])
             render_pipeline_controls(st.session_state["selected_job_id"])
-            st.divider()
             render_pipeline_stages(st.session_state["selected_job_id"])
 
     with tab3:

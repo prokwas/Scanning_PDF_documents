@@ -18,6 +18,7 @@ from .project_service import (
     load_project,
     set_pipeline_flag,
     update_stage_status,
+    validate_project_params,
 )
 
 # Корень проекта (где лежат stage*.py и run_pipeline.py)
@@ -284,6 +285,15 @@ def run_full_pipeline(job_id: str) -> dict:
 
     if project.get("pipeline_running"):
         return {"success": False, "error": "Конвейер уже запущен для этого проекта"}
+
+    # Страховка: не запускаем pipeline, пока не заполнены параметры задачи
+    missing = [c for c in validate_project_params(project) if not c["ok"]]
+    if missing:
+        parts = [f"{c['label']} — {c['hint']}" for c in missing]
+        return {
+            "success": False,
+            "error": "Не заполнены параметры задачи: " + "; ".join(parts),
+        }
 
     # Сбрасываем флаги
     set_pipeline_flag(job_id, "pipeline_running", True)

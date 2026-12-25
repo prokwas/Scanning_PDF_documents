@@ -128,10 +128,10 @@ def _save_project(job_id: str, project: dict) -> None:
 
 
 def list_projects() -> list[dict]:
-    """Возвращает список всех проектов с базовой информацией."""
+    """Возвращает список всех проектов с базовой информацией (новые сверху)."""
     ensure_storage()
     projects = []
-    for job_dir in sorted(JOBS_DIR.iterdir(), key=lambda p: p.name, reverse=True):
+    for job_dir in JOBS_DIR.iterdir():
         if not job_dir.is_dir():
             continue
         project = load_project(job_dir.name)
@@ -147,7 +147,81 @@ def list_projects() -> list[dict]:
                 "status": project["status"],
                 "pipeline_running": project.get("pipeline_running", False),
             })
+
+    # Сортировка по дате создания: новые задачи сверху.
+    # job_id — это UUID, поэтому сортировка по имени каталога не даёт нужного порядка.
+    projects.sort(key=lambda p: p.get("created_at") or "", reverse=True)
     return projects
+
+
+def validate_project_params(project: dict) -> list[dict]:
+    """
+    Проверяет полноту параметров задачи, необходимых для запуска pipeline.
+
+    Возвращает список проверок (в фиксированном порядке):
+        field  — ключ параметра в project.json
+        label  — человекочитаемое название параметра
+        value  — текущее значение (для списка — через запятую)
+        ok     — True, если параметр заполнен
+        hint   — что должно быть задано (используется для незаполненных)
+    """
+    checks = []
+
+    task_name = (project.get("task_name") or "").strip()
+    checks.append({
+        "field": "task_name",
+        "label": "Название задачи",
+        "value": task_name,
+        "ok": bool(task_name),
+        "hint": "должно быть указано",
+    })
+
+    subdivision_name = (project.get("subdivision_name") or "").strip()
+    checks.append({
+        "field": "subdivision_name",
+        "label": "Подразделение",
+        "value": subdivision_name,
+        "ok": bool(subdivision_name),
+        "hint": "должно быть указано",
+    })
+
+    group_name = (project.get("group_name") or "").strip()
+    checks.append({
+        "field": "group_name",
+        "label": "Группа оборудования",
+        "value": group_name,
+        "ok": bool(group_name),
+        "hint": "должна быть выбрана",
+    })
+
+    systems = [
+        str(s).strip()
+        for s in (project.get("selected_systems") or [])
+        if str(s).strip()
+    ]
+    checks.append({
+        "field": "selected_systems",
+        "label": "Системы",
+        "value": ", ".join(systems),
+        "ok": bool(systems),
+        "hint": "должна быть выбрана хотя бы одна система",
+    })
+
+    return checks
+
+
+def get_missing_params(project: dict) -> list[dict]:
+    """Возвращает только незаполненные параметры задачи."""
+    return [c for c in validate_project_params(project) if not c["ok"]]
+
+
+def format_missing_params(project: dict) -> str:
+    """Формирует строку с перечнем незаполненных параметров задачи."""
+    missing = get_missing_params(project)
+    if not missing:
+        return ""
+    parts = [f"{c['label']} — {c['hint']}" for c in missing]
+    return "; ".join(parts)
 
 
 def delete_project(job_id: str) -> bool:
@@ -351,6 +425,57 @@ def remove_system_from_group(group_name: str, system_name: str) -> bool:
             return False
 
     return False
+
+
+def add_system_to_catalog(system_name: str) -> bool:
+    """Добавляет систему в общий справочник system_catalog, если её там ещё нет."""
+    cleaned = (system_name or "").strip()
+    if not cleaned:
+        return False
+
+    config = load_groups_config()
+    catalog = config.get("system_catalog", [])
+    if any(s.casefold() == cleaned.casefold() for s in catalog):
+        return False
+
+    catalog.append(cleaned)
+    config["system_catalog"] = catalog
+    _save_groups_config(config)
+    return True
+
+
+def remove_system_from_catalog(system_name: str) -> bool:
+    """Удаляет систему из общего справочника и из состава всех групп.
+
+    Сравнение без учёта регистра (как в add_system_to_catalog).
+    Возвращает True, если система была найдена и удалена.
+    """
+    cleaned = (system_name or "").strip()
+    if not cleaned:
+        return False
+
+    config = load_groups_config()
+    target = cleaned.casefold()
+    catalog = config.get("system_catalog", [])
+    new_catalog = [s for s in catalog if s.casefold() != target]
+
+    # Чистим «висячие» ссылки на удалённую систему в шаблонах всех групп
+    changed = len(new_catalog) != len(catalog)
+    groups = config.get("groups", [])
+    for group in groups:
+        systems = group.get("systems", [])
+        filtered = [s for s in systems if s.casefold() != target]
+        if len(filtered) != len(systems):
+            group["systems"] = filtered
+            changed = True
+
+    if not changed:
+        return False
+
+    config["system_catalog"] = new_catalog
+    config["groups"] = groups
+    _save_groups_config(config)
+    return True
 
 
 def _save_groups_config(config: dict) -> None:
